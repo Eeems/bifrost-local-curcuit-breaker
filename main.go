@@ -173,10 +173,10 @@ func Init(config any) error {
 				case <-ctx.Done():
 					return
 				case <-ticker.C:
-					if providerHealthy(name) {
-						state.Delete(name)
-					} else {
+					if err := providerHealthy(name); err != nil {
 						markProviderFailed(name)
+					} else {
+						state.Delete(name)
 					}
 				}
 			}
@@ -225,9 +225,9 @@ func PreLLMHook(ctx *schemas.BifrostContext, req *schemas.BifrostRequest) (*sche
 	}
 	if modelFailed(key) {
 		// pass
-	} else if !providerHealthy(key) {
-		ctx.Log(schemas.LogLevelWarn, fmt.Sprintf("%s is not healthy", key))
+	} else if providerHealthy(key) != nil {
 		markProviderFailed(providerKey(key))
+		ctx.Log(schemas.LogLevelWarn, fmt.Sprintf("%s health check failed", key))
 	} else {
 		ctx.Log(schemas.LogLevelWarn, fmt.Sprintf("%s is healthy", key))
 		ctx.SetValue(providerContextKey, key)
@@ -407,13 +407,13 @@ func isLivenessFailure(err *schemas.BifrostError) bool {
 	return false
 }
 
-func providerHealthy(key string) bool {
+func providerHealthy(key string) error {
 	if i := strings.IndexByte(key, '/'); i >= 0 {
 		key = key[:i]
 	}
 	pc, ok := providerConfigs[key]
 	if !ok || !pc.Enabled || pc.SkipCheck || pc.URL == "" {
-		return true
+		return nil
 	}
 	timeout := time.Second
 	if pc.Timeout > 0 {
@@ -425,10 +425,13 @@ func providerHealthy(key string) bool {
 	}
 	resp, err := client.Get(pc.URL)
 	if err != nil {
-		return false
+		return err
 	}
 	defer resp.Body.Close()
-	return resp.StatusCode >= 200 && resp.StatusCode < 300
+	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		return nil
+	}
+	return fmt.Errorf("provider %s returned status %d", key, resp.StatusCode)
 }
 
 func modelFailed(model string) bool {

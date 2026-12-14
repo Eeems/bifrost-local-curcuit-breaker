@@ -156,37 +156,29 @@ func TestProviderHealthy(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer srv.Close()
-	providerConfigs = map[string]providerHealthConfig{
-		"p": {URL: srv.URL, Timeout: time.Second},
-	}
-	if !providerHealthy("p") {
+	providerConfigs = map[string]providerHealthConfig{"p": {URL: srv.URL, Timeout: time.Second}}
+	if err := providerHealthy("p"); err != nil {
 		t.Fatal("expected healthy")
 	}
 	providerConfigs["p"] = providerHealthConfig{URL: srv.URL, Enabled: false}
-	if !providerHealthy("p") {
+	if err := providerHealthy("p"); err != nil {
 		t.Fatal("ignored should be healthy")
 	}
-	providerConfigs = map[string]providerHealthConfig{
-		"p": {URL: "http://127.0.0.1:1", Timeout: time.Second, Enabled: true},
-	}
-	if providerHealthy("p") {
-		t.Fatal("expected unhealthy for unreachable")
+	providerConfigs = map[string]providerHealthConfig{"p": {URL: "http://127.0.0.1:9", Timeout: time.Second, Enabled: true}}
+	if err := providerHealthy("p"); err == nil {
+		t.Fatal("expected unreachable to return an error")
 	}
 	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		time.Sleep(150 * time.Millisecond)
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer slow.Close()
-	providerConfigs = map[string]providerHealthConfig{
-		"p": {URL: slow.URL, Timeout: 100 * time.Millisecond, Enabled: true},
-	}
-	if providerHealthy("p") {
+	providerConfigs = map[string]providerHealthConfig{"p": {URL: slow.URL, Timeout: 100 * time.Millisecond, Enabled: true}}
+	if err := providerHealthy("p"); err == nil {
 		t.Fatal("expected timeout to mark unhealthy")
 	}
-	providerConfigs = map[string]providerHealthConfig{
-		"p": {URL: slow.URL, Timeout: 200 * time.Millisecond, Enabled: true},
-	}
-	if !providerHealthy("p") {
+	providerConfigs = map[string]providerHealthConfig{"p": {URL: slow.URL, Timeout: 200 * time.Millisecond, Enabled: true}}
+	if err := providerHealthy("p"); err != nil {
 		t.Fatal("expected larger timeout to succeed")
 	}
 	providerConfigs = nil

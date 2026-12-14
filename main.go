@@ -266,6 +266,18 @@ func PostLLMHook(ctx *schemas.BifrostContext, resp *schemas.BifrostResponse, bif
 	}
 	if !isLivenessFailure(bifrostErr) {
 		ctx.Log(schemas.LogLevelWarn, fmt.Sprintf("%s failed", key))
+		reason := bifrostErr.GetErrorString()
+		if reason == "" {
+			parts := []string{bifrostErr.Error.Message}
+			if bifrostErr.Error.Code != nil {
+				parts = append(parts, fmt.Sprintf("code=%v", *bifrostErr.Error.Code))
+			}
+			if bifrostErr.StatusCode != nil {
+				parts = append(parts, fmt.Sprintf("status=%d", *bifrostErr.StatusCode))
+			}
+			reason = strings.Join(parts, " | ")
+		}
+		ctx.Log(schemas.LogLevelWarn, reason)
 		return resp, bifrostErr, nil
 	}
 	if ignoreMissing && !isConfigured(providerKey(key)) {

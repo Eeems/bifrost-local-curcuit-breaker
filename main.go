@@ -226,6 +226,7 @@ func PreLLMHook(ctx *schemas.BifrostContext, req *schemas.BifrostRequest) (*sche
 	if modelFailed(key) {
 		// pass
 	} else if !providerHealthy(key) {
+		ctx.Log(schemas.LogLevelWarn, fmt.Sprintf("%s is not healthy", key))
 		markProviderFailed(providerKey(key))
 	} else {
 		ctx.Log(schemas.LogLevelWarn, fmt.Sprintf("%s is healthy", key))
